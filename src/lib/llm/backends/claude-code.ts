@@ -39,11 +39,20 @@ export const claudeCodeBackend: LlmBackend = {
     if (!hadDeltas) yield* fallback;
   },
   generateJson(args) { return generateJsonViaPrompt(claudeCodeBackend, args); },
-  async listModels() { return [{ id: "sonnet", label: "Sonnet" }, { id: "opus", label: "Opus" }, { id: "haiku", label: "Haiku" }]; },
+  // The CLI has no model-list command; these are the full IDs Claude Code 2.1 accepts for subscription logins.
+  async listModels() {
+    return [
+      { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
+      { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
+      { id: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
+      { id: "claude-opus-4-8", label: "Claude Opus 4.8" },
+      { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" },
+    ];
+  },
   async status() {
     try {
       const { stdout } = await execFileAsync(bin(), ["--version"], { timeout: 5000 });
-      return { id: "claude-code", label: "Claude Code", kind: "subscription", available: true, source: "cli", defaultModel: "sonnet", detail: `${stdout.trim()}. Uses your local Claude Code login (Claude Pro/Max). Run \`claude\` once to sign in.` };
+      return { id: "claude-code", label: "Claude Code", kind: "subscription", available: true, source: "cli", defaultModel: "claude-sonnet-5-5", detail: `${stdout.trim()}. Uses your local Claude Code login (Claude Pro/Max). Run \`claude\` once to sign in.` };
     } catch { return { id: "claude-code", label: "Claude Code", kind: "subscription", available: false, source: "none", detail: "Uses your local Claude Code login (Claude Pro/Max). Run `claude` once to sign in." }; }
   },
 };

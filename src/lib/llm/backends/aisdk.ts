@@ -14,7 +14,7 @@ import type { ApiKeyProvider, GenerateArgs, LlmBackend, ModelOption, ProviderSta
 
 const details: Record<ApiKeyProvider, { label: string; defaultModel: string }> = {
   openai: { label: "OpenAI API", defaultModel: "gpt-5" },
-  anthropic: { label: "Anthropic API", defaultModel: "claude-sonnet-4-5" },
+  anthropic: { label: "Anthropic API", defaultModel: "claude-sonnet-5-5" },
   google: { label: "Google Gemini API", defaultModel: "gemini-2.5-pro" },
   openrouter: { label: "OpenRouter", defaultModel: "anthropic/claude-sonnet-4.5" },
 };
