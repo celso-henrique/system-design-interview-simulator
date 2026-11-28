@@ -16,10 +16,14 @@ it("uses the management ladder for engineering managers", () => {
   expect(candidateTitle("manager", "staff")).toBe("Senior Engineering Manager");
   expect(buildInterviewerSystem({ problem, role: "manager", level: "senior", intensity: "standard", language: "en", durationMin: 45, hintLimit: 3 })).toContain("Engineering Manager candidate");
 });
-it("wraps the latest candidate message with context", () => {
-  const record = { startedAt: "2026-01-01T00:00:00Z", durationMin: 45, hintsUsed: 1, hintLimit: 3, messages: [{ role: "candidate", content: "What scale?" }] } as InterviewRecord;
-  const turns = buildTurnsForModel(record, { canvasText: "API", now: Date.parse("2026-01-01T00:12:30Z") });
+it("wraps the latest candidate message with context and the drawn whiteboard", () => {
+  const record = { startedAt: "2026-01-01T00:00:00Z", durationMin: 45, hintsUsed: 1, hintLimit: 3, messages: [{ role: "candidate", content: "What scale?" }], scene: { elements: [{ id: "a", type: "rectangle", x: 0, y: 0 }, { id: "t", type: "text", containerId: "a", text: "API" }] } } as unknown as InterviewRecord;
+  const turns = buildTurnsForModel(record, { now: Date.parse("2026-01-01T00:12:30Z") });
   expect(turns[0].content).toContain("<context>");
   expect(turns[0].content).toContain("<candidate_message>\nWhat scale?\n</candidate_message>");
-  expect(turns[0].content).toContain("API");
+  expect(turns[0].content).toContain("whiteboard:\nComponents:\n- [c1] API (rectangle)");
+});
+it("leaves an empty whiteboard out of the context", () => {
+  const record = { startedAt: "2026-01-01T00:00:00Z", durationMin: 45, hintsUsed: 0, hintLimit: 3, messages: [{ role: "candidate", content: "Hi" }], scene: { elements: [] } } as unknown as InterviewRecord;
+  expect(buildTurnsForModel(record, { now: Date.parse("2026-01-01T00:01:00Z") })[0].content).not.toContain("whiteboard");
 });

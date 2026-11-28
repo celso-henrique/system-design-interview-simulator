@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LANGUAGES, profileLabel } from "@/lib/interview/profile";
 import { formatClock, getPhase, PHASES } from "@/lib/interview/timeline";
 import type { EndReason, InterviewRecord, Message, Scene, TurnStreamEvent } from "@/lib/interview/types";
-import { useSpeech } from "@/lib/speech/useSpeech";
+import { sentenceBoundary, useSpeech } from "@/lib/speech/useSpeech";
 
 const Whiteboard = dynamic(() => import("@/components/canvas/Whiteboard"), {
   ssr: false,
@@ -18,14 +18,7 @@ type TurnKind = "start" | "message" | "hint_request";
 type VoiceSettings = { autoSpeak: boolean; autoSendAfterSpeech: boolean; voiceURI: string | null };
 type LiveInterview = InterviewRecord & { problemTitle: string; problemPrompt: string };
 const defaultVoice: VoiceSettings = { autoSpeak: false, autoSendAfterSpeech: false, voiceURI: null };
-
-function canvasText(scene?: Scene): string {
-  if (!scene) return "";
-  const elements = scene.elements.filter((element) =>
-    element !== null && typeof element === "object" && !("isDeleted" in element && element.isDeleted === true),
-  );
-  return elements.length ? JSON.stringify(elements) : "";
-}
+const joinSpeech = (before: string, spoken: string) => [before.trim(), spoken].filter(Boolean).join(" ");
 
 async function responseError(response: Response): Promise<string> {
   try {
@@ -49,6 +42,7 @@ export default function InterviewPage() {
   const [ending, setEnding] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [voice, setVoice] = useState<VoiceSettings>(defaultVoice);
+  const [conversation, setConversation] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -66,19 +60,28 @@ export default function InterviewPage() {
   const draftRef = useRef(draft);
   const interviewRef = useRef(interview);
   const voiceRef = useRef(voice);
-  const speech = useSpeech(interview ? LANGUAGES[interview.language].speechLocale : "en-US", (text) => {
-    const combined = [draftRef.current.trim(), text].filter(Boolean).join(" ");
-    setDraft(combined);
-    if (voiceRef.current.autoSendAfterSpeech) void turnRef.current("message", combined);
-  });
-  const speakRef = useRef(speech.speak);
-  const { stopSpeaking } = speech;
+  const conversationRef = useRef(conversation);
+  /** Draft text that existed before the microphone started; speech is appended to it. */
+  const draftBeforeSpeech = useRef("");
+  const listenRef = useRef<() => void>(() => {});
+  const speech = useSpeech(interview ? LANGUAGES[interview.language].speechLocale : "en-US", useMemo(() => ({
+    onInterim: (text: string) => setDraft(joinSpeech(draftBeforeSpeech.current, text)),
+    onEnd: (text: string, fatal: boolean) => {
+      const combined = joinSpeech(draftBeforeSpeech.current, text);
+      setDraft(combined);
+      if (fatal) { setConversation(false); return; }
+      if (text && (conversationRef.current || voiceRef.current.autoSendAfterSpeech)) void turnRef.current("message", combined);
+      else if (!text && conversationRef.current) setTimeout(() => listenRef.current(), 250);
+    },
+    onSpeechEnd: () => { if (conversationRef.current) listenRef.current(); },
+  }), []));
+  const { stopSpeaking, enqueue: enqueueSpeech, isSpeaking, cancel: cancelListening, start: startListening } = speech;
   useEffect(() => {
     draftRef.current = draft;
     interviewRef.current = interview;
     voiceRef.current = voice;
-    speakRef.current = speech.speak;
-  }, [draft, interview, voice, speech.speak]);
+    conversationRef.current = conversation;
+  }, [draft, interview, voice, conversation]);
   const base = `/api/interviews/${encodeURIComponent(id)}`;
 
   useEffect(() => {
@@ -169,6 +172,8 @@ export default function InterviewPage() {
     const content = text?.trim() ?? "";
     if (!current || current.status !== "in_progress" || busy.current || endingRef.current || (kind === "message" && !content)) return;
     busy.current = true;
+    cancelListening();
+    stopSpeaking();
     setStreaming(true);
     setError("");
     setPartial("");
@@ -178,11 +183,18 @@ export default function InterviewPage() {
       const candidate: Message = { id: optimisticId, role: "candidate", content, at: new Date().toISOString() };
       setInterview((record) => record ? { ...record, messages: [...record.messages, candidate] } : record);
     }
+    // Speak the reply sentence by sentence while it streams, so the interviewer starts talking sooner.
+    const speakAloud = voiceRef.current.autoSpeak || conversationRef.current;
+    let full = "";
+    let spoken = 0;
+    let succeeded = false;
     let completed: Message | undefined;
     try {
+      // The server reads the whiteboard from the saved scene, so flush pending edits first.
+      await saveScene().catch(() => {});
       const response = await fetch(`${base}/messages`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, ...(kind === "message" ? { text: content } : {}), canvasText: canvasText(scene.current) }),
+        body: JSON.stringify({ kind, ...(kind === "message" ? { text: content } : {}) }),
       });
       if (!response.ok) throw new Error(await responseError(response));
       if (!response.body) throw new Error("The interviewer returned an empty stream.");
@@ -192,7 +204,14 @@ export default function InterviewPage() {
       const consume = (line: string) => {
         if (!line.trim()) return;
         const event: TurnStreamEvent = JSON.parse(line);
-        if (event.t === "delta") setPartial((value) => value + event.v);
+        if (event.t === "delta") {
+          full += event.v;
+          setPartial(full);
+          if (speakAloud) {
+            const end = sentenceBoundary(full, spoken);
+            if (end > spoken) { enqueueSpeech(full.slice(spoken, end), voiceRef.current.voiceURI); spoken = end; }
+          }
+        }
         else if (event.t === "done") completed = event.message;
         else if (event.t === "error") throw new Error(event.message);
       };
@@ -213,7 +232,8 @@ export default function InterviewPage() {
         hintsUsed: record.hintsUsed + (kind === "hint_request" ? 1 : 0),
         messages: [...record.messages, answer],
       } : record);
-      if (voiceRef.current.autoSpeak) speakRef.current(answer.content, voiceRef.current.voiceURI);
+      if (speakAloud) enqueueSpeech(answer.content.slice(spoken), voiceRef.current.voiceURI);
+      succeeded = true;
       // Refresh server-authored candidate and hint messages without disturbing the canvas.
       try {
         const updated = await fetch(base, { cache: "no-store" });
@@ -230,8 +250,18 @@ export default function InterviewPage() {
       busy.current = false;
       setStreaming(false);
     }
-  }, [base]);
+    // In conversation mode the microphone reopens once the interviewer stops talking (see onSpeechEnd).
+    if (succeeded && conversationRef.current && !isSpeaking()) listenRef.current();
+  }, [base, cancelListening, enqueueSpeech, isSpeaking, saveScene, stopSpeaking]);
   useEffect(() => { turnRef.current = turn; }, [turn]);
+
+  const listen = useCallback(() => {
+    const current = interviewRef.current;
+    if (!current || current.status !== "in_progress" || busy.current || endingRef.current) return;
+    draftBeforeSpeech.current = draftRef.current;
+    startListening();
+  }, [startListening]);
+  useEffect(() => { listenRef.current = listen; }, [listen]);
 
   useEffect(() => {
     if (interview && interview.status === "in_progress" && interview.messages.length === 0 && !started.current) {
@@ -246,6 +276,8 @@ export default function InterviewPage() {
     setEnding(true);
     setError("");
     stopSpeaking();
+    cancelListening();
+    setConversation(false);
     try {
       await saveScene();
       const response = await fetch(`${base}/end`, {
@@ -258,7 +290,15 @@ export default function InterviewPage() {
       endingRef.current = false;
       setEnding(false);
     }
-  }, [base, id, router, saveScene, stopSpeaking]);
+  }, [base, cancelListening, id, router, saveScene, stopSpeaking]);
+
+  const toggleConversation = () => {
+    const next = !conversation;
+    conversationRef.current = next;
+    setConversation(next);
+    if (next) { if (!busy.current && !isSpeaking()) listen(); }
+    else { speech.stop(); stopSpeaking(); }
+  };
 
   useEffect(() => {
     if (interview && interview.status === "in_progress" && now >= Date.parse(interview.endsAt) && !busy.current && !endingRef.current && !timeoutAttempted.current) {
@@ -293,7 +333,7 @@ export default function InterviewPage() {
         <div className="row"><button className="button secondary" type="button" onClick={() => setConfirmEnd(false)}>Cancel</button><button className="button" type="button" onClick={() => { setConfirmEnd(false); void endInterview("candidate_ended"); }}>Confirm end interview</button></div>
       </dialog>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "start", gap: 20 }}>
-        <section className="card stack" aria-label="Design whiteboard" style={{ flex: "1 1 500px", minWidth: 0 }}><div><p className="eyebrow">Working space</p><h2>Whiteboard</h2><p className="muted">Sketch your design. Your diagram is included with each response and saved automatically.</p></div>{saveError && <p className="error" role="alert">Whiteboard not saved: {saveError} <button className="button secondary" onClick={() => void saveScene().catch(() => {})}>Retry save</button></p>}<Whiteboard initialScene={interview.scene} onChange={onSceneChange} readOnly={ending} /></section>
+        <section className="card stack" aria-label="Design whiteboard" style={{ flex: "1 1 500px", minWidth: 0 }}><div><p className="eyebrow">Working space</p><h2>Whiteboard</h2><p className="muted">Sketch your design. Once you draw something, the interviewer sees it with each response. It saves automatically.</p></div>{saveError && <p className="error" role="alert">Whiteboard not saved: {saveError} <button className="button secondary" onClick={() => void saveScene().catch(() => {})}>Retry save</button></p>}<Whiteboard initialScene={interview.scene} onChange={onSceneChange} readOnly={ending} /></section>
         <section className="card stack" aria-label="Interview conversation" style={{ flex: "0 1 400px", width: "min(100%, 400px)", minWidth: 0 }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}><div><p className="eyebrow">Conversation</p><h2>Interviewer</h2></div><span className="badge">{phase.label}</span></div>
           <div aria-live="polite" aria-relevant="additions" style={{ minHeight: 240, maxHeight: "50vh", overflowY: "auto", display: "grid", alignContent: "start", gap: 16 }}>
@@ -305,9 +345,11 @@ export default function InterviewPage() {
             <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
               <button className="button" type="submit" disabled={disabled || !draft.trim()}>Send response</button>
               <button className="button secondary" type="button" disabled={disabled || interview.hintsUsed >= interview.hintLimit} onClick={() => void turn("hint_request")}>Hint ({Math.max(0, interview.hintLimit - interview.hintsUsed)} left)</button>
-              <span title={!speech.supported ? "Speech recognition is not supported in this browser." : undefined}><button className="button secondary" type="button" aria-pressed={speech.listening} disabled={disabled || !speech.supported} onClick={speech.listening ? speech.stop : speech.start}>{speech.listening ? "Stop microphone" : "Microphone"}</button></span>
+              <span title={!speech.supported ? "Speech recognition is not supported in this browser." : undefined}><button className="button secondary" type="button" aria-pressed={speech.listening} disabled={disabled || !speech.supported} onClick={speech.listening ? speech.stop : listen}>{speech.listening ? "Stop microphone" : "Microphone"}</button></span>
               <span title={!speech.speakingSupported ? "Speech synthesis is not supported in this browser." : undefined}><button className="button secondary" type="button" aria-pressed={voice.autoSpeak} disabled={!speech.speakingSupported} onClick={() => { if (voice.autoSpeak) stopSpeaking(); setVoice((value) => ({ ...value, autoSpeak: !value.autoSpeak })); }}>Speaker {voice.autoSpeak ? "on" : "off"}</button></span>
+              <span title={!speech.supported || !speech.speakingSupported ? "Conversation mode needs speech recognition and synthesis (Chrome or Edge)." : "Talk hands-free: the interviewer speaks, then the microphone opens; pause to send."}><button className="button secondary" type="button" aria-pressed={conversation} disabled={ending || !speech.supported || !speech.speakingSupported} onClick={toggleConversation}>Conversation mode {conversation ? "on" : "off"}</button></span>
             </div>
+            {conversation && <div role="status" className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}><span className="badge">{streaming ? "Interviewer is thinking…" : speech.speaking ? "Interviewer is speaking…" : speech.listening ? "Listening… pause to send" : "Paused"}</span>{speech.speaking && <button type="button" className="button secondary" onClick={() => { stopSpeaking(); listen(); }}>Interrupt</button>}{!streaming && !speech.speaking && !speech.listening && <button type="button" className="button secondary" onClick={listen}>Resume listening</button>}</div>}
             {!speech.supported && <p className="muted">Voice input is not supported in this browser. You can type your response instead.</p>}
             {speech.error && <p className="error" role="alert">{speech.error}</p>}
           </form>

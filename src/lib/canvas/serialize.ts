@@ -1,5 +1,6 @@
 type Element = { id?: string; type?: string; x?: number; y?: number; isDeleted?: boolean; text?: string; name?: string; containerId?: string | null; frameId?: string | null; startBinding?: { elementId?: string } | null; endBinding?: { elementId?: string } | null; startArrowhead?: unknown; endArrowhead?: unknown };
 
+/** Text description of the whiteboard for the model; "" when nothing is drawn. */
 export function serializeCanvas(elements: readonly unknown[]): string {
   const all = elements.filter((e): e is Element => !!e && typeof e === "object" && !(e as Element).isDeleted);
   const text = (id?: string) => all.find((e) => e.type === "text" && e.containerId === id)?.text;
@@ -17,7 +18,6 @@ export function serializeCanvas(elements: readonly unknown[]): string {
   });
   const notes = all.filter((e) => e.type === "text" && !e.containerId).map((e) => `- ${JSON.stringify(e.text ?? "")}`);
   const result = [["Components:", components], ["Connections:", connections], ["Notes:", notes]].filter(([, lines]) => (lines as string[]).length).map(([heading, lines]) => `${heading}\n${(lines as string[]).join("\n")}`).join("\n");
-  const output = result || "(whiteboard is empty)";
   const suffix = "… (truncated)";
-  return output.length > 6000 ? output.slice(0, 6000 - suffix.length) + suffix : output;
+  return result.length > 6000 ? result.slice(0, 6000 - suffix.length) + suffix : result;
 }

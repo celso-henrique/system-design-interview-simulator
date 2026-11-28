@@ -11,8 +11,6 @@ export type Message = {
   /** ISO timestamp. */
   at: string;
   kind?: "hint_request";
-  /** Serialized whiteboard sent along with a candidate message. */
-  canvasText?: string;
 };
 
 export type InterviewStatus = "in_progress" | "evaluating" | "completed" | "evaluation_failed";

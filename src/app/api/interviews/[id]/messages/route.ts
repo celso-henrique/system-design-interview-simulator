@@ -7,7 +7,7 @@ import { getBackend } from "@/lib/llm/registry";
 import { getProblem } from "@/lib/problems/catalog";
 import { getInterview, updateInterview } from "@/lib/store/sessions";
 
-const schema = z.object({ kind: z.enum(["start", "message", "hint_request"]), text: z.string().optional(), canvasText: z.string() }).refine((v) => v.kind !== "message" || !!v.text?.trim(), "Message cannot be empty");
+const schema = z.object({ kind: z.enum(["start", "message", "hint_request"]), text: z.string().optional() }).refine((v) => v.kind !== "message" || !!v.text?.trim(), "Message cannot be empty");
 class TurnError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -19,7 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!await getInterview(id)) return Response.json({ error: "Interview not found" }, { status: 404 });
   const release = acquireTurn(id);
   if (!release) return Response.json({ error: "A turn is already in progress" }, { status: 409 });
-  const { kind, canvasText } = parsed.data;
+  const { kind } = parsed.data;
   let candidate: Message | undefined;
   let record;
   try {
@@ -28,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (kind === "start" && current.messages.length) throw new TurnError("Interview has already started", 400);
       if (kind === "hint_request" && current.hintsUsed >= current.hintLimit) throw new TurnError("No hints remaining", 400);
       if (kind !== "start") {
-        candidate = { id: crypto.randomUUID(), role: "candidate", content: kind === "hint_request" ? "(Candidate requested a hint)" : parsed.data.text!.trim(), at: new Date().toISOString(), canvasText, ...(kind === "hint_request" ? { kind: "hint_request" as const } : {}) };
+        candidate = { id: crypto.randomUUID(), role: "candidate", content: kind === "hint_request" ? "(Candidate requested a hint)" : parsed.data.text!.trim(), at: new Date().toISOString(), ...(kind === "hint_request" ? { kind: "hint_request" as const } : {}) };
         current.messages.push(candidate);
         if (kind === "hint_request") current.hintsUsed++;
       }
@@ -47,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         if (!problem) throw new Error("Problem not found");
         const backend = getBackend(record.provider);
         let content = "";
-        for await (const delta of backend.streamText({ system: buildInterviewerSystem({ problem, role: record.role, level: record.level, intensity: record.intensity, language: record.language, durationMin: record.durationMin, hintLimit: record.hintLimit }), turns: buildTurnsForModel(record, { canvasText, now: Date.now() }), model: record.model, signal: request.signal })) {
+        for await (const delta of backend.streamText({ system: buildInterviewerSystem({ problem, role: record.role, level: record.level, intensity: record.intensity, language: record.language, durationMin: record.durationMin, hintLimit: record.hintLimit }), turns: buildTurnsForModel(record, { now: Date.now() }), model: record.model, signal: request.signal })) {
           if (request.signal.aborted) throw request.signal.reason;
           content += delta;
           send({ t: "delta", v: delta });

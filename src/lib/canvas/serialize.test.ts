@@ -11,5 +11,5 @@ describe("serializeCanvas", () => {
       { id: "deleted", type: "rectangle", isDeleted: true },
     ])).toBe('Components:\n- [c1] API Gateway (rectangle)\n- [c2] Cache (ellipse)\nConnections:\n- API Gateway -> Cache: "read"');
   });
-  it("renders an empty canvas", () => expect(serializeCanvas([])).toBe("(whiteboard is empty)"));
+  it("renders an empty canvas as nothing", () => expect(serializeCanvas([{ id: "gone", type: "rectangle", isDeleted: true }])).toBe(""));
 });

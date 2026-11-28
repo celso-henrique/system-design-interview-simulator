@@ -4,7 +4,7 @@ Practice system design interviews against an AI interviewer, on a whiteboard, on
 
 - **Bring your own AI.** Use a subscription you already pay for (ChatGPT, Claude, GitHub Copilot, Gemini), or an API key (OpenAI, Anthropic, Google, OpenRouter), or a local model with Ollama.
 - **A realistic interviewer.** You drive the interview. The AI answers clarifying questions, probes your design, keeps an eye on the clock, and gives at most a few Socratic hints. It never hands you the answer and never grades you mid-interview.
-- **Whiteboard + chat + voice.** Draw on an Excalidraw canvas. The interviewer sees your diagram as text on every turn. Type, or dictate with your microphone and have the interviewer's replies read aloud.
+- **Whiteboard + chat + voice.** Draw on an Excalidraw canvas. Once you draw something, the interviewer sees your diagram as text on every turn. Type, dictate with your microphone, or switch on conversation mode and talk hands-free.
 - **Your profile.** Pick your role (Backend, Full-stack, Frontend, Mobile, Data, ML, SRE/Platform, Engineering Manager), your level and how tough the interviewer should be (Supportive, Standard, Bar raiser). Levels follow big-tech ladders: Junior (Google L3 / Meta E3 / Amazon SDE I) through Senior Staff / Principal (L7–L8 / E7–E8). Engineering Managers use the management ladder: Engineering Manager, Senior Engineering Manager, Director.
 - **38 classic problems.** URL shortener, Ticketmaster, Uber, WhatsApp, YouTube, Google Docs, rate limiter, payment system and more. Pick one, or get a random problem suited to your role.
 - **Feedback at the end.** A hire signal, a score per dimension with quotes from your answers, concrete improvements, what a strong answer covers, and study material picked for your gaps.
@@ -81,7 +81,7 @@ Paste keys in **Settings → API keys**, or copy `.env.example` to `.env.local` 
 
 ## Voice
 
-Voice uses the browser's Web Speech API: Chrome, Edge and Safari. Firefox is not supported. The microphone button dictates into the message box. The speaker button reads the interviewer's replies aloud. Settings has auto-send and voice selection. In Chrome, speech recognition goes through Google's servers.
+Voice uses the browser's Web Speech API: Chrome, Edge and Safari. Firefox is not supported. The microphone button dictates into the message box and stops after a short pause. The speaker button reads the interviewer's replies aloud, sentence by sentence as they stream. **Conversation mode** chains both: the interviewer speaks, the microphone opens, and your answer is sent when you pause; Interrupt cuts the interviewer off. Settings has auto-send and voice selection. In Chrome, speech recognition goes through Google's servers.
 
 ## Privacy and security
 
