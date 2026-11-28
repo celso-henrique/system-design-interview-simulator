@@ -115,14 +115,14 @@ function createBackend(id: Id): LlmBackend {
     async status(): Promise<ProviderStatus> {
       if (id === "chatgpt") {
         const active = (await getCredentials()).chatgpt.active;
-        return { id, label: "ChatGPT", kind: "subscription", available: !!active, source: active ? "login" : "none", detail: active ? "Connected" : "Connect in Settings", ...(active ? { account: active.email, defaultModel: (await this.listModels().catch(() => []))[0]?.id } : {}) };
+        return { id, label: "ChatGPT", kind: "subscription", available: !!active, source: active ? "login" : "none", detail: active ? "Connected" : "Sign in with your ChatGPT Plus/Pro account. The browser opens OpenAI's login page.", ...(active ? { account: active.email, defaultModel: (await this.listModels().catch(() => []))[0]?.id } : {}) };
       }
       if (id === "ollama") {
         try { const models = await this.listModels(); return { id, label: "Ollama", kind: "local", available: true, source: "none", detail: "Connected", defaultModel: models[0]?.id }; }
         catch { return { id, label: "Ollama", kind: "local", available: false, source: "none", detail: "Ollama is not reachable" }; }
       }
       const resolved = await resolveApiKey(id);
-      return { id, label: details[id].label, kind: "api-key", available: !!resolved, source: resolved?.source ?? "none", detail: resolved ? "API key configured" : "Add an API key in Settings", defaultModel: details[id].defaultModel, ...(resolved ? { keyHint: keyHint(resolved.key) } : {}) };
+      return { id, label: details[id].label, kind: "api-key", available: !!resolved, source: resolved?.source ?? "none", detail: resolved ? "API key configured" : "Paste an API key below.", defaultModel: details[id].defaultModel, ...(resolved ? { keyHint: keyHint(resolved.key) } : {}) };
     },
   };
 }
