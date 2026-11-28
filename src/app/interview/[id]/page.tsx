@@ -327,21 +327,22 @@ export default function InterviewPage() {
   const hintsLeft = Math.max(0, interview.hintLimit - interview.hintsUsed);
 
   return (
-    <main className="container stack" style={{ maxWidth: 1600 }}>
-      <header className="row" style={{ justifyContent: "space-between", alignItems: "start", flexWrap: "wrap", gap: 16 }}>
-        <div><p className="eyebrow">Live interview / {interview.problemId}</p><h1>{interview.problemTitle}</h1><p>{interview.problemPrompt}</p><p className="muted">{profileLabel(interview)} · {interview.durationMin} minutes</p></div>
-        <div className="row" style={{ alignItems: "center", gap: 16 }}><div><span className="eyebrow">Time remaining</span><div aria-live="off" style={{ fontSize: "2rem", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: remaining <= duration * 0.1 ? "#c02d2d" : remaining <= duration * 0.25 ? "#a96100" : undefined }}>{formatClock(remaining)}</div></div><button className="button secondary" disabled={ending || streaming} onClick={() => setConfirmEnd(true)}>{ending ? "Ending…" : "End interview"}</button></div>
+    <main className="container wide">
+      <header className="interview-head">
+        <div style={{ minWidth: 0 }}><h1>{interview.problemTitle}</h1><p className="prompt">{interview.problemPrompt}</p><p className="muted small" style={{ margin: 0 }}>{profileLabel(interview)} · <span className="mono">{interview.provider}/{interview.model}</span></p></div>
+        <div className="row" style={{ gap: 16, flexWrap: "nowrap" }}><div className={`timer${remaining <= duration * 0.1 ? " danger" : remaining <= duration * 0.25 ? " warn" : ""}`} aria-live="off" title="Time remaining"><span className="sr-only">Time remaining </span>{formatClock(remaining)}</div><button className="button secondary" disabled={ending || streaming} onClick={() => setConfirmEnd(true)}>{ending ? "Ending…" : "End interview"}</button></div>
       </header>
-      {error && <div className="error" role="alert">{error}{interview.messages.length === 0 && !streaming && <button className="button secondary" onClick={() => void turn("start")}>Retry opening</button>}{remaining <= 0 && !ending && <button className="button secondary" onClick={() => void endInterview("timeout")}>Retry ending</button>}</div>}
-      {notice && <div role="status" className="card row" style={{ justifyContent: "space-between" }}>{notice}<button type="button" className="button secondary" onClick={() => setNotice("")}>Dismiss</button></div>}
+      {error && <div className="notice error" role="alert">{error}{interview.messages.length === 0 && !streaming && <button className="button secondary" onClick={() => void turn("start")}>Retry opening</button>}{remaining <= 0 && !ending && <button className="button secondary" onClick={() => void endInterview("timeout")}>Retry ending</button>}</div>}
+      {notice && <div role="status" className="notice" style={{ justifyContent: "space-between" }}>{notice}<button type="button" className="button secondary" onClick={() => setNotice("")}>Dismiss</button></div>}
       <dialog ref={dialog} aria-labelledby="end-title" aria-describedby="end-description" onCancel={() => setConfirmEnd(false)} onClose={() => setConfirmEnd(false)} className="card">
-        <h2 id="end-title">End interview?</h2><p id="end-description">Your interview will end and your report will be generated.</p>
-        <div className="row"><button className="button secondary" type="button" onClick={() => setConfirmEnd(false)}>Cancel</button><button className="button" type="button" onClick={() => { setConfirmEnd(false); void endInterview("candidate_ended"); }}>Confirm end interview</button></div>
+        <h2 id="end-title">End interview?</h2><p id="end-description" className="muted">The interview stops here and the report is generated.</p>
+        <div className="row" style={{ justifyContent: "flex-end" }}><button className="button secondary" type="button" onClick={() => setConfirmEnd(false)}>Cancel</button><button className="button" type="button" onClick={() => { setConfirmEnd(false); void endInterview("candidate_ended"); }}>Confirm end interview</button></div>
       </dialog>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "start", gap: 20 }}>
-        <section className="card stack" aria-label="Design whiteboard" style={{ flex: "1 1 500px", minWidth: 0 }}><div><p className="eyebrow">Working space</p><h2>Whiteboard</h2><p className="muted">Sketch your design. Once you draw something, the interviewer sees it with each response. It saves automatically.</p></div>{saveError && <p className="error" role="alert">Whiteboard not saved: {saveError} <button className="button secondary" onClick={() => void saveScene().catch(() => {})}>Retry save</button></p>}<Whiteboard initialScene={interview.scene} onChange={onSceneChange} readOnly={ending} /></section>
-        <section className="card stack" aria-label="Interview conversation" style={{ flex: "0 1 400px", width: "min(100%, 400px)", minWidth: 0 }}>
-          <div><p className="eyebrow">Conversation</p><h2>Interviewer</h2></div>
+      <div className="workspace">
+        <section className="pane" aria-label="Design whiteboard" style={{ flex: "1 1 560px", overflow: "hidden" }}><div className="pane-head"><h2>Whiteboard</h2><span className="muted small">{saveError ? <span className="error">Not saved: {saveError} <button className="button secondary" onClick={() => void saveScene().catch(() => {})}>Retry</button></span> : "Autosaved · the interviewer reads it once you draw"}</span></div><div style={{ minWidth: 0 }}><Whiteboard initialScene={interview.scene} onChange={onSceneChange} readOnly={ending} /></div></section>
+        <section className="pane chat-pane" aria-label="Interview conversation" style={{ flex: "0 1 420px", width: "min(100%, 420px)" }}>
+          <div className="pane-head"><h2>Interviewer</h2><span className="mono muted" style={{ fontSize: ".75rem" }}>{interview.model}</span></div>
+          <div className="pane-body">
           <div ref={chatLog} className="chat-log" aria-live="polite" aria-relevant="additions">
             {interview.messages.map((message) => message.kind === "hint_request"
               ? <p key={message.id} className="chat-note"><Lightbulb size={13} /> You asked for a hint</p>
@@ -372,6 +373,7 @@ export default function InterviewPage() {
             </div>
             {speech.error && <p className="error" role="alert" style={{ margin: 0 }}>{speech.error}</p>}
           </form>}
+          </div>
         </section>
       </div>
     </main>

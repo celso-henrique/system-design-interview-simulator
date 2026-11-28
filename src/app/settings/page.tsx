@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Settings } from "@/lib/store/settings";
 import type { ModelOption, ProviderId, ProviderStatus } from "@/lib/llm/types";
@@ -108,73 +107,84 @@ export default function SettingsPage() {
   }
 
   return (
-    <main className="container stack">
-      <header className="stack">
-        <Link href="/" className="muted">← Back to dashboard</Link>
-        <div><p className="eyebrow">Your workspace</p><h1>Settings</h1><p className="muted">Connect an interviewer and make each practice session your own.</p></div>
+    <main className="container" style={{ maxWidth: 880 }}>
+      <header className="page-head">
+        <div><h1>Settings</h1><p className="muted">Providers, interview defaults and voice. Stored locally{dataDir ? <> in <code>{dataDir}</code></> : null}.</p></div>
       </header>
-      {(notice || queryNotice) && <p role="status" className="badge">{notice || queryNotice}</p>}
+      {(notice || queryNotice) && <div role="status" className="notice"><span className="dot on" aria-hidden="true" />{notice || queryNotice}</div>}
       {(error || queryError) && <p role="alert" className="error">{error || queryError}</p>}
 
-      <section className="stack" aria-labelledby="providers-heading">
-        <div><p className="eyebrow">01 / Connections</p><h2 id="providers-heading">Interview providers</h2><p className="muted">Use a subscription, an API key, or a locally configured provider.</p></div>
-        {providers.length === 0 && <p className="muted">Provider status is unavailable or loading.</p>}
-        <div className="grid">
+      <section className="stack" aria-labelledby="providers-heading" style={{ gap: 12 }}>
+        <header><h2 id="providers-heading">Providers</h2><p className="muted small">Sign in with a subscription, use a local CLI login, or paste an API key. Keys are stored on this machine only.</p></header>
+        {providers.length === 0 && <p className="muted">Loading provider status…</p>}
+        <ul className="list">
           {providers.map((provider) => (
-            <article className="card stack" key={provider.id}>
-              <div className="row"><h3>{provider.label}</h3><span className="badge">{provider.available ? "Connected" : "Not connected"}</span></div>
-              <p className="muted">{provider.detail}</p>
-              {provider.account && <p className="muted">Account: {provider.account}</p>}
-              {provider.keyHint && <p className="muted">Key ending in {provider.keyHint}</p>}
-              <div className="row">
-                {provider.id === "chatgpt" && <a className="button secondary" href="/api/auth/chatgpt/start">Connect ChatGPT</a>}
-                {provider.id === "openrouter" && <a className="button secondary" href="/api/auth/openrouter/start">Connect OpenRouter</a>}
-                <button className="button secondary" type="button" disabled={!!busy} onClick={() => testProvider(provider.id)}>{busy === `${provider.id}-test` ? "Testing…" : "Test connection"}</button>
-                {provider.id === "chatgpt" && provider.source === "login" && <button className="button secondary" type="button" disabled={!!busy} onClick={() => void action("chatgpt-logout", async () => { await request("/api/auth/chatgpt/logout", { method: "POST" }); await loadProviders(); setNotice("ChatGPT disconnected."); })}>Disconnect</button>}
+            <li className="provider" key={provider.id}>
+              <div style={{ minWidth: 0 }}>
+                <div className="row" style={{ gap: 8 }}><span className={`dot${provider.available ? " on" : ""}`} aria-hidden="true" /><h3 style={{ margin: 0 }}>{provider.label}</h3><span className="muted small">{provider.available ? "Connected" : "Not connected"}</span></div>
+                <p className="muted small" style={{ marginTop: 2 }}>{provider.detail}{provider.account && <> · <span className="mono">{provider.account}</span></>}{provider.keyHint && <> · key <span className="mono">…{provider.keyHint}</span></>}</p>
               </div>
-              {keyProviders[provider.id] && <form className="stack" onSubmit={(event) => { event.preventDefault(); changeKey(provider.id, false); }}>
-                <label className="field">{provider.label} API key<input type="password" autoComplete="off" value={keys[provider.id] || ""} onChange={(event) => setKeys((previous) => ({ ...previous, [provider.id]: event.target.value }))} placeholder="Enter an API key" /></label>
-                <div className="row"><button className="button secondary" type="submit" disabled={!!busy || !keys[provider.id]?.trim()}>Save key</button><button className="button secondary" type="button" disabled={!!busy || provider.source !== "stored"} onClick={() => changeKey(provider.id, true)}>Remove saved key</button></div>
+              <div className="row" style={{ justifyContent: "flex-end" }}>
+                {provider.id === "chatgpt" && provider.source !== "login" && <a className="button" href="/api/auth/chatgpt/start">Sign in</a>}
+                {provider.id === "openrouter" && <a className="button secondary" href="/api/auth/openrouter/start">Connect with OAuth</a>}
+                <button className="button secondary" type="button" disabled={!!busy} onClick={() => testProvider(provider.id)}>{busy === `${provider.id}-test` ? "Testing…" : "Test"}</button>
+                {provider.id === "chatgpt" && provider.source === "login" && <button className="button secondary" type="button" disabled={!!busy} onClick={() => void action("chatgpt-logout", async () => { await request("/api/auth/chatgpt/logout", { method: "POST" }); await loadProviders(); setNotice("ChatGPT disconnected."); })}>Sign out</button>}
+              </div>
+              {keyProviders[provider.id] && <form className="key-form" onSubmit={(event) => { event.preventDefault(); changeKey(provider.id, false); }}>
+                <label className="sr-only" htmlFor={`${provider.id}-key`}>{provider.label} API key</label>
+                <input id={`${provider.id}-key`} type="password" autoComplete="off" value={keys[provider.id] || ""} onChange={(event) => setKeys((previous) => ({ ...previous, [provider.id]: event.target.value }))} placeholder={provider.source === "stored" ? "Replace saved API key" : "Paste API key"} />
+                <button className="button secondary" type="submit" disabled={!!busy || !keys[provider.id]?.trim()}>Save key</button>
+                {provider.source === "stored" && <button className="button danger" type="button" disabled={!!busy} onClick={() => changeKey(provider.id, true)}>Remove key</button>}
               </form>}
-            </article>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
-      <section className="stack" aria-labelledby="defaults-heading">
-        <div><p className="eyebrow">02 / Preferences</p><h2 id="defaults-heading">Session defaults</h2><p className="muted">These are starting points; you can adjust them for each interview.</p></div>
-        {settings ? <form className="card stack" onSubmit={saveSettings}>
-          <div className="grid">
-            <label className="field">Default provider<select value={settings.defaultProvider || ""} onChange={(event) => { setModels([]); setModelError(""); setSettings({ ...settings, defaultProvider: (event.target.value || null) as ProviderId | null, defaultModel: null }); }}><option value="">Choose a provider</option>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.label}</option>)}</select></label>
-            <label className="field">Default model<select value={settings.defaultModel || ""} disabled={!settings.defaultProvider} onChange={(event) => setSettings({ ...settings, defaultModel: event.target.value || null })}><option value="">Provider default</option>{settings.defaultModel && !models.some((model) => model.id === settings.defaultModel) && <option value={settings.defaultModel}>{settings.defaultModel}</option>}{models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select></label>
+      {settings ? <form className="stack" onSubmit={saveSettings} style={{ gap: 0 }}>
+        <section className="section" aria-labelledby="defaults-heading">
+          <header><h2 id="defaults-heading">Interview defaults</h2><p className="muted small">Prefilled when you start an interview; each one can override them.</p></header>
+          <div className="panel grid">
+            <label className="field">Provider<select value={settings.defaultProvider || ""} onChange={(event) => { setModels([]); setModelError(""); setSettings({ ...settings, defaultProvider: (event.target.value || null) as ProviderId | null, defaultModel: null }); }}><option value="">Choose a provider</option>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.label}</option>)}</select></label>
+            <label className="field">Model<select value={settings.defaultModel || ""} disabled={!settings.defaultProvider} onChange={(event) => setSettings({ ...settings, defaultModel: event.target.value || null })}><option value="">Provider default</option>{settings.defaultModel && !models.some((model) => model.id === settings.defaultModel) && <option value={settings.defaultModel}>{settings.defaultModel}</option>}{models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select></label>
             <label className="field">Role<select value={settings.role} onChange={(event) => { const role = event.target.value as Settings["role"]; setSettings({ ...settings, role, level: normalizeLevel(role, settings.level) }); }}>{ROLE_IDS.map((id) => <option key={id} value={id}>{ROLES[id].label}</option>)}</select></label>
             <label className="field">Level<select value={normalizeLevel(settings.role, settings.level)} onChange={(event) => setSettings({ ...settings, level: event.target.value as Settings["level"] })}>{levelOptions(settings.role).map(({ id, label, ladder }) => <option key={id} value={id}>{`${label} (${ladder})`}</option>)}</select></label>
             <label className="field">Interviewer intensity<select value={settings.intensity} onChange={(event) => setSettings({ ...settings, intensity: event.target.value as Settings["intensity"] })}>{INTENSITY_IDS.map((id) => <option key={id} value={id}>{INTENSITIES[id].label}</option>)}</select></label>
             <label className="field">Language<select value={settings.language} onChange={(event) => setSettings({ ...settings, language: event.target.value as Settings["language"] })}>{LANGUAGE_IDS.map((id) => <option key={id} value={id}>{LANGUAGES[id].label}</option>)}</select></label>
-            <label className="field">Duration in minutes<input type="number" min={15} max={90} required value={settings.durationMin} onChange={(event) => setSettings({ ...settings, durationMin: Number(event.target.value) })} /></label>
+            <label className="field">Duration (minutes)<input type="number" min={15} max={90} required value={settings.durationMin} onChange={(event) => setSettings({ ...settings, durationMin: Number(event.target.value) })} /></label>
             <label className="field">Hint limit<input type="number" min={0} max={10} required value={settings.hintLimit} onChange={(event) => setSettings({ ...settings, hintLimit: Number(event.target.value) })} /></label>
           </div>
           {modelError && <p className="error" role="alert">Could not load models: {modelError}</p>}
-          <div><p className="eyebrow">Voice</p><h3>Speak naturally</h3><p className="muted">Replies are read with your browser&apos;s voices. The most natural one for the interview language is picked automatically. For a less robotic voice on macOS, download a Premium or Enhanced voice in System Settings → Accessibility → Spoken Content → System voice → Manage voices, then reload this page. In Chrome, the &quot;Google&quot; voices also sound more natural.</p></div>
-          {(() => {
-            const locale = LANGUAGES[settings.language].speechLocale;
-            const ranked = voices.filter((voice) => voiceScore(voice, locale) > -Infinity).sort((a, b) => voiceScore(b, locale) - voiceScore(a, locale));
-            const chosen = pickVoice(voices, locale, settings.voice.voiceURI);
-            return <div className="row" style={{ alignItems: "end", gap: 8, flexWrap: "wrap" }}>
-              <label className="field" style={{ flex: "1 1 280px" }}>Voice for {LANGUAGES[settings.language].label}<select value={settings.voice.voiceURI && ranked.some((voice) => voice.voiceURI === settings.voice.voiceURI) ? settings.voice.voiceURI : ""} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, voiceURI: event.target.value || null } })}><option value="">Automatic{ranked[0] ? ` (${ranked[0].name})` : ""}</option>{ranked.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} ({voice.lang})</option>)}</select></label>
-              <button type="button" className="button secondary" disabled={!ranked.length} onClick={() => { const sample = new SpeechSynthesisUtterance(PREVIEW[settings.language]); sample.lang = locale; if (chosen) sample.voice = chosen; window.speechSynthesis.cancel(); window.speechSynthesis.speak(sample); }}>Preview</button>
-            </div>;
-          })()}
-          <label className="field">Pause before your answer is sent (seconds)<input type="number" min={1.5} max={15} step={0.5} required value={settings.voice.pauseSeconds} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, pauseSeconds: Number(event.target.value) } })} /><span className="muted" style={{ fontWeight: 400 }}>How long you can stay silent to think before the microphone stops. Longer pauses suit thinking out loud.</span></label>
-          <label><input type="checkbox" checked={settings.voice.autoSpeak} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, autoSpeak: event.target.checked } })} /> Read interviewer responses aloud</label>
-          <label><input type="checkbox" checked={settings.voice.autoSendAfterSpeech} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, autoSendAfterSpeech: event.target.checked } })} /> Send automatically after speech</label>
-          <div><button className="button" type="submit" disabled={!!busy}>{busy === "settings" ? "Saving…" : "Save preferences"}</button></div>
-        </form> : <p className="muted">Loading preferences…</p>}
-      </section>
+        </section>
 
-      <section className="card stack" aria-labelledby="data-heading">
-        <div><p className="eyebrow">03 / Your data</p><h2 id="data-heading">Interview history</h2><p className="muted">Permanently delete your saved interviews and evaluations. Your settings and connections will be kept.</p>{dataDir && <p className="muted">Local data: {dataDir}</p>}</div>
-        <div><button className="button secondary" type="button" disabled={!!busy} onClick={() => { if (window.confirm("Permanently delete all interview history? This cannot be undone.")) void action("history", async () => { await request("/api/interviews", { method: "DELETE" }); setNotice("Interview history deleted."); }); }}>{busy === "history" ? "Deleting…" : "Delete interview history"}</button></div>
+        <section className="section" aria-labelledby="voice-heading">
+          <header><h2 id="voice-heading">Voice</h2><p className="muted small">Uses the browser&apos;s speech voices; the most natural one for the interview language is picked automatically. On macOS, Premium and Enhanced voices sound far less robotic: System Settings → Accessibility → Spoken Content → System voice → Manage voices, then reload. In Chrome, the &quot;Google&quot; voices are also good.</p></header>
+          <div className="panel stack">
+            {(() => {
+              const locale = LANGUAGES[settings.language].speechLocale;
+              const ranked = voices.filter((voice) => voiceScore(voice, locale) > -Infinity).sort((a, b) => voiceScore(b, locale) - voiceScore(a, locale));
+              const chosen = pickVoice(voices, locale, settings.voice.voiceURI);
+              return <div className="row" style={{ alignItems: "end", gap: 8 }}>
+                <label className="field" style={{ flex: "1 1 280px" }}>Voice for {LANGUAGES[settings.language].label}<select value={settings.voice.voiceURI && ranked.some((voice) => voice.voiceURI === settings.voice.voiceURI) ? settings.voice.voiceURI : ""} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, voiceURI: event.target.value || null } })}><option value="">Automatic{ranked[0] ? ` (${ranked[0].name})` : ""}</option>{ranked.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} ({voice.lang})</option>)}</select></label>
+                <button type="button" className="button secondary" disabled={!ranked.length} onClick={() => { const sample = new SpeechSynthesisUtterance(PREVIEW[settings.language]); sample.lang = locale; if (chosen) sample.voice = chosen; window.speechSynthesis.cancel(); window.speechSynthesis.speak(sample); }}>Preview</button>
+              </div>;
+            })()}
+            <label className="field" style={{ maxWidth: 280 }}>Pause before sending (seconds)<input type="number" min={1.5} max={15} step={0.5} required value={settings.voice.pauseSeconds} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, pauseSeconds: Number(event.target.value) } })} /><span className="hint">Silence that ends your spoken answer. Raise it if you pause to think.</span></label>
+            <div className="stack" style={{ gap: 8 }}>
+              <label className="small"><input type="checkbox" checked={settings.voice.autoSpeak} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, autoSpeak: event.target.checked } })} />Read interviewer responses aloud</label>
+              <label className="small"><input type="checkbox" checked={settings.voice.autoSendAfterSpeech} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, autoSendAfterSpeech: event.target.checked } })} />Send automatically after speech</label>
+            </div>
+          </div>
+        </section>
+        <div style={{ marginTop: 16 }}><button className="button" type="submit" disabled={!!busy}>{busy === "settings" ? "Saving…" : "Save settings"}</button></div>
+      </form> : <p className="muted">Loading settings…</p>}
+
+      <section className="section" aria-labelledby="data-heading">
+        <header><h2 id="data-heading">Data</h2></header>
+        <div className="panel row" style={{ justifyContent: "space-between" }}>
+          <p className="small" style={{ margin: 0 }}>Delete every saved interview and report. Settings and connections stay.</p>
+          <button className="button danger" type="button" disabled={!!busy} onClick={() => { if (window.confirm("Permanently delete all interview history? This cannot be undone.")) void action("history", async () => { await request("/api/interviews", { method: "DELETE" }); setNotice("Interview history deleted."); }); }}>{busy === "history" ? "Deleting…" : "Delete history"}</button>
+        </div>
       </section>
     </main>
   );
