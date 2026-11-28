@@ -21,7 +21,7 @@ npm install
 npm start
 ```
 
-Open **http://127.0.0.1:3210**. Use `127.0.0.1`, not `localhost`: Sign in with ChatGPT only accepts that address. Then open **Settings** and connect at least one AI.
+Open **http://127.0.0.1:3210**. Use `127.0.0.1`, not `localhost`: Sign in with ChatGPT only accepts that address. On first run a setup wizard asks you to pick a provider (detected CLIs and logins are marked), sends it one test prompt, and saves it as your default only if it replies; then it asks for your role, level, language and interview length. The problem list stays locked until that is done.
 
 `npm run dev` starts the development server on the same address.
 

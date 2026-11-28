@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { getSettings } from "@/lib/store/settings";
 
 export const randomToken = () => randomBytes(32).toString("base64url");
 export const pkceChallenge = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");
@@ -30,8 +31,10 @@ export function canonicalRedirect(request: Request): Response | null {
   const url = new URL(request.url);
   return Response.redirect(`${origin.replace("localhost:", "127.0.0.1:")}${url.pathname}${url.search}`, 302);
 }
-export function settingsRedirect(request: Request, key: "error" | "connected", value: string): Response {
-  const url = new URL("/settings", localOrigin(request));
+/** OAuth landing page: back to the setup wizard while it is unfinished, otherwise to Settings. */
+export async function settingsRedirect(request: Request, key: "error" | "connected", value: string): Promise<Response> {
+  const { defaultProvider } = await getSettings();
+  const url = new URL(defaultProvider ? "/settings" : "/setup", localOrigin(request));
   url.searchParams.set(key, value);
   return Response.redirect(url, 302);
 }
