@@ -13,8 +13,8 @@ export async function readJson<T>(path: string, fallback: T): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-/** Writes JSON atomically (temp file + rename). */
-export async function writeJsonAtomic(path: string, value: unknown, mode = 0o644): Promise<void> {
+/** Writes JSON atomically (temp file + rename). Owner-only by default: transcripts are private too. */
+export async function writeJsonAtomic(path: string, value: unknown, mode = 0o600): Promise<void> {
   const tmp = `${path}.${randomUUID()}.tmp`;
   await writeFile(tmp, JSON.stringify(value, null, 2), { mode });
   await rename(tmp, path);

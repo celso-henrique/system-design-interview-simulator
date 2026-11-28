@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "description": "Practice system design interviews locally with an AI interviewer, a whiteboard and a scorecard.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/celso-henrique/system-design-interview-simulator.git"
+  },
+  "bugs": "https://github.com/celso-henrique/system-design-interview-simulator/issues",
+  "homepage": "https://github.com/celso-henrique/system-design-interview-simulator#readme",
   "engines": {
     "node": ">=22.12"
   },

@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -11,8 +11,16 @@ function ensureDir(path: string): string {
   return path;
 }
 
+// mkdir's mode only applies to new folders; tighten an existing (e.g. user-created SDIS_DATA_DIR) one once per process.
+let securedRoot = "";
+function root(): string {
+  const dir = ensureDir(dataDir());
+  if (securedRoot !== dir) { chmodSync(dir, 0o700); securedRoot = dir; }
+  return dir;
+}
+
 export const paths = {
-  root: () => ensureDir(dataDir()),
+  root,
   settings: () => join(paths.root(), "settings.json"),
   credentials: () => join(paths.root(), "credentials.json"),
   host: () => join(paths.root(), "host.json"),
