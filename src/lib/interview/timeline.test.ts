@@ -1,8 +1,6 @@
 import { expect, it } from "vitest";
-import { formatClock, getPhase } from "./timeline";
-it("selects phases and formats the countdown", () => {
-  expect(getPhase(0, 45 * 60_000).phase.id).toBe("requirements");
-  expect(getPhase(20 * 60_000, 45 * 60_000).phase.id).toBe("high_level");
-  expect(getPhase(44 * 60_000, 45 * 60_000).phase.id).toBe("wrap_up");
+import { formatClock } from "./timeline";
+it("formats the countdown", () => {
   expect(formatClock(-5)).toBe("00:00");
+  expect(formatClock(45 * 60_000 - 1)).toBe("44:59");
 });

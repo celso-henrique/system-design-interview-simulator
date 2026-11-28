@@ -75,7 +75,7 @@ Paste keys in **Settings → API keys**, or copy `.env.example` to `.env.local` 
 
 1. **Practice**: choose a problem, or start a random one with an optional difficulty.
 2. Confirm your role, seniority, interviewer style, duration (15 to 90 minutes), interview language (English, Português, Español), provider and model.
-3. The interviewer opens with a deliberately vague prompt. Drive it like a real interview: requirements, estimates, API and data model, high-level design, deep dives, wrap-up. The top bar shows the suggested phase and the time left.
+3. The interviewer opens with a deliberately vague prompt. You drive the interview as you would a real one (requirements, estimates, API and data model, high-level design, deep dives, wrap-up); pacing is yours and counts toward the time-management score. The top bar shows the time left.
 4. **Hint** asks for a nudge. You get a limited number (configurable).
 5. When time runs out, or when you click **End interview**, the AI writes your evaluation. Reports stay in **History**, with a Markdown export.
 

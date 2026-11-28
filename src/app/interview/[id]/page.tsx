@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LANGUAGES, profileLabel } from "@/lib/interview/profile";
-import { formatClock, getPhase, PHASES } from "@/lib/interview/timeline";
+import { formatClock } from "@/lib/interview/timeline";
 import type { EndReason, InterviewRecord, Message, Scene, TurnStreamEvent } from "@/lib/interview/types";
 import { sentenceBoundary, useSpeech } from "@/lib/speech/useSpeech";
 import { DEFAULT_PAUSE_SECONDS } from "@/lib/speech/voices";
@@ -322,8 +322,6 @@ export default function InterviewPage() {
   if (interview.status !== "in_progress") return <main className="container stack"><h1>Interview ended</h1><p>Your interview is {interview.status.replaceAll("_", " ")}.</p><Link className="button" href={`/interview/${encodeURIComponent(id)}/report`}>View report</Link></main>;
 
   const duration = Date.parse(interview.endsAt) - Date.parse(interview.startedAt);
-  const elapsed = Math.max(0, now - Date.parse(interview.startedAt));
-  const phase = getPhase(elapsed, duration).phase;
   const remaining = Math.max(0, Date.parse(interview.endsAt) - now);
   const disabled = streaming || ending || remaining <= 0;
   const hintsLeft = Math.max(0, interview.hintLimit - interview.hintsUsed);
@@ -334,9 +332,6 @@ export default function InterviewPage() {
         <div><p className="eyebrow">Live interview / {interview.problemId}</p><h1>{interview.problemTitle}</h1><p>{interview.problemPrompt}</p><p className="muted">{profileLabel(interview)} · {interview.durationMin} minutes</p></div>
         <div className="row" style={{ alignItems: "center", gap: 16 }}><div><span className="eyebrow">Time remaining</span><div aria-live="off" style={{ fontSize: "2rem", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: remaining <= duration * 0.1 ? "#c02d2d" : remaining <= duration * 0.25 ? "#a96100" : undefined }}>{formatClock(remaining)}</div></div><button className="button secondary" disabled={ending || streaming} onClick={() => setConfirmEnd(true)}>{ending ? "Ending…" : "End interview"}</button></div>
       </header>
-      <nav aria-label="Interview phases" className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-        {PHASES.map((item, index) => <span key={item.id} className="badge" aria-current={item.id === phase.id ? "step" : undefined} style={{ opacity: item.id === phase.id ? 1 : 0.55 }}>{String(index + 1).padStart(2, "0")} · {item.label}</span>)}
-      </nav>
       {error && <div className="error" role="alert">{error}{interview.messages.length === 0 && !streaming && <button className="button secondary" onClick={() => void turn("start")}>Retry opening</button>}{remaining <= 0 && !ending && <button className="button secondary" onClick={() => void endInterview("timeout")}>Retry ending</button>}</div>}
       {notice && <div role="status" className="card row" style={{ justifyContent: "space-between" }}>{notice}<button type="button" className="button secondary" onClick={() => setNotice("")}>Dismiss</button></div>}
       <dialog ref={dialog} aria-labelledby="end-title" aria-describedby="end-description" onCancel={() => setConfirmEnd(false)} onClose={() => setConfirmEnd(false)} className="card">
@@ -346,7 +341,7 @@ export default function InterviewPage() {
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "start", gap: 20 }}>
         <section className="card stack" aria-label="Design whiteboard" style={{ flex: "1 1 500px", minWidth: 0 }}><div><p className="eyebrow">Working space</p><h2>Whiteboard</h2><p className="muted">Sketch your design. Once you draw something, the interviewer sees it with each response. It saves automatically.</p></div>{saveError && <p className="error" role="alert">Whiteboard not saved: {saveError} <button className="button secondary" onClick={() => void saveScene().catch(() => {})}>Retry save</button></p>}<Whiteboard initialScene={interview.scene} onChange={onSceneChange} readOnly={ending} /></section>
         <section className="card stack" aria-label="Interview conversation" style={{ flex: "0 1 400px", width: "min(100%, 400px)", minWidth: 0 }}>
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}><div><p className="eyebrow">Conversation</p><h2>Interviewer</h2></div><span className="badge">{phase.label}</span></div>
+          <div><p className="eyebrow">Conversation</p><h2>Interviewer</h2></div>
           <div ref={chatLog} className="chat-log" aria-live="polite" aria-relevant="additions">
             {interview.messages.map((message) => message.kind === "hint_request"
               ? <p key={message.id} className="chat-note"><Lightbulb size={13} /> You asked for a hint</p>
