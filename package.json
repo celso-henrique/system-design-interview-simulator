@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Practice system design interviews locally with an AI interviewer, a whiteboard and a scorecard.",
+  "description": "Practice system design interviews locally with an AI interviewer, an Excalidraw whiteboard and a scorecard. Bring your own ChatGPT, Claude, Copilot, Gemini, API key or Ollama.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/celso-henrique/system-design-interview-simulator.git"
