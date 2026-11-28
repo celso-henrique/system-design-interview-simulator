@@ -3,6 +3,7 @@ import { INTENSITY_IDS, LANGUAGE_IDS, LEVEL_IDS, ROLE_IDS } from "@/lib/intervie
 import { PROVIDER_IDS } from "@/lib/llm/types";
 import { readJson, writeJsonAtomic } from "./fsjson";
 import { paths } from "./paths";
+import { DEFAULT_PAUSE_SECONDS } from "@/lib/speech/voices";
 
 export const SettingsSchema = z.object({
   defaultProvider: z.enum(PROVIDER_IDS).nullable(),
@@ -17,6 +18,7 @@ export const SettingsSchema = z.object({
     autoSpeak: z.boolean(),
     autoSendAfterSpeech: z.boolean(),
     voiceURI: z.string().nullable(),
+    pauseSeconds: z.number().min(1.5).max(15),
   }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -30,7 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   intensity: "standard",
   language: "en",
   hintLimit: 3,
-  voice: { autoSpeak: false, autoSendAfterSpeech: false, voiceURI: null },
+  voice: { autoSpeak: false, autoSendAfterSpeech: false, voiceURI: null, pauseSeconds: DEFAULT_PAUSE_SECONDS },
 };
 
 export async function getSettings(): Promise<Settings> {

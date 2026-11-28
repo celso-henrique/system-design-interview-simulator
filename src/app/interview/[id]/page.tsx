@@ -8,6 +8,9 @@ import { LANGUAGES, profileLabel } from "@/lib/interview/profile";
 import { formatClock, getPhase, PHASES } from "@/lib/interview/timeline";
 import type { EndReason, InterviewRecord, Message, Scene, TurnStreamEvent } from "@/lib/interview/types";
 import { sentenceBoundary, useSpeech } from "@/lib/speech/useSpeech";
+import { DEFAULT_PAUSE_SECONDS } from "@/lib/speech/voices";
+import type { Settings } from "@/lib/store/settings";
+import { ArrowUp, AudioLines, Keyboard, Lightbulb, Mic, Volume2 } from "lucide-react";
 
 const Whiteboard = dynamic(() => import("@/components/canvas/Whiteboard"), {
   ssr: false,
@@ -15,9 +18,9 @@ const Whiteboard = dynamic(() => import("@/components/canvas/Whiteboard"), {
 });
 
 type TurnKind = "start" | "message" | "hint_request";
-type VoiceSettings = { autoSpeak: boolean; autoSendAfterSpeech: boolean; voiceURI: string | null };
+type VoiceSettings = Settings["voice"];
 type LiveInterview = InterviewRecord & { problemTitle: string; problemPrompt: string };
-const defaultVoice: VoiceSettings = { autoSpeak: false, autoSendAfterSpeech: false, voiceURI: null };
+const defaultVoice: VoiceSettings = { autoSpeak: false, autoSendAfterSpeech: false, voiceURI: null, pauseSeconds: DEFAULT_PAUSE_SECONDS };
 const joinSpeech = (before: string, spoken: string) => [before.trim(), spoken].filter(Boolean).join(" ");
 
 async function responseError(response: Response): Promise<string> {
@@ -64,6 +67,7 @@ export default function InterviewPage() {
   /** Draft text that existed before the microphone started; speech is appended to it. */
   const draftBeforeSpeech = useRef("");
   const listenRef = useRef<() => void>(() => {});
+  const chatLog = useRef<HTMLDivElement>(null);
   const speech = useSpeech(interview ? LANGUAGES[interview.language].speechLocale : "en-US", useMemo(() => ({
     onInterim: (text: string) => setDraft(joinSpeech(draftBeforeSpeech.current, text)),
     onEnd: (text: string, fatal: boolean) => {
@@ -74,7 +78,7 @@ export default function InterviewPage() {
       else if (!text && conversationRef.current) setTimeout(() => listenRef.current(), 250);
     },
     onSpeechEnd: () => { if (conversationRef.current) listenRef.current(); },
-  }), []));
+  }), []), voice.pauseSeconds);
   const { stopSpeaking, enqueue: enqueueSpeech, isSpeaking, cancel: cancelListening, start: startListening } = speech;
   useEffect(() => {
     draftRef.current = draft;
@@ -263,6 +267,12 @@ export default function InterviewPage() {
   }, [startListening]);
   useEffect(() => { listenRef.current = listen; }, [listen]);
 
+  // Keep the newest message in view, including the streaming reply and the live transcript.
+  const liveTranscript = conversation && speech.listening ? draft : "";
+  useEffect(() => {
+    chatLog.current?.scrollTo({ top: chatLog.current.scrollHeight });
+  }, [interview?.messages.length, partial, liveTranscript]);
+
   useEffect(() => {
     if (interview && interview.status === "in_progress" && interview.messages.length === 0 && !started.current) {
       started.current = true;
@@ -316,6 +326,7 @@ export default function InterviewPage() {
   const phase = getPhase(elapsed, duration).phase;
   const remaining = Math.max(0, Date.parse(interview.endsAt) - now);
   const disabled = streaming || ending || remaining <= 0;
+  const hintsLeft = Math.max(0, interview.hintLimit - interview.hintsUsed);
 
   return (
     <main className="container stack" style={{ maxWidth: 1600 }}>
@@ -336,23 +347,36 @@ export default function InterviewPage() {
         <section className="card stack" aria-label="Design whiteboard" style={{ flex: "1 1 500px", minWidth: 0 }}><div><p className="eyebrow">Working space</p><h2>Whiteboard</h2><p className="muted">Sketch your design. Once you draw something, the interviewer sees it with each response. It saves automatically.</p></div>{saveError && <p className="error" role="alert">Whiteboard not saved: {saveError} <button className="button secondary" onClick={() => void saveScene().catch(() => {})}>Retry save</button></p>}<Whiteboard initialScene={interview.scene} onChange={onSceneChange} readOnly={ending} /></section>
         <section className="card stack" aria-label="Interview conversation" style={{ flex: "0 1 400px", width: "min(100%, 400px)", minWidth: 0 }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}><div><p className="eyebrow">Conversation</p><h2>Interviewer</h2></div><span className="badge">{phase.label}</span></div>
-          <div aria-live="polite" aria-relevant="additions" style={{ minHeight: 240, maxHeight: "50vh", overflowY: "auto", display: "grid", alignContent: "start", gap: 16 }}>
-            {interview.messages.map((message) => <article key={message.id} style={{ padding: 14, borderRadius: 12, background: message.role === "candidate" ? "var(--surface-alt, #f2f2ef)" : "transparent", whiteSpace: "pre-wrap" }}><strong>{message.role === "candidate" ? "You" : "Interviewer"}</strong><p>{message.kind === "hint_request" ? "Asked for a hint" : message.content}</p>{message.role === "interviewer" && speech.speakingSupported && <button className="button secondary" onClick={() => speech.speak(message.content, voice.voiceURI)}>Read aloud</button>}</article>)}
-            {streaming && <article style={{ whiteSpace: "pre-wrap" }}><strong>Interviewer</strong><p>{partial || "Thinking…"}</p></article>}
+          <div ref={chatLog} className="chat-log" aria-live="polite" aria-relevant="additions">
+            {interview.messages.map((message) => message.kind === "hint_request"
+              ? <p key={message.id} className="chat-note"><Lightbulb size={13} /> You asked for a hint</p>
+              : message.role === "candidate"
+                ? <article key={message.id} className="msg you"><span className="sr-only">You: </span>{message.content}</article>
+                : <article key={message.id} className="msg ai"><span className="sr-only">Interviewer: </span>{message.content}{!conversation && speech.speakingSupported && <div className="msg-actions"><button type="button" className="icon-button small" title="Read aloud" aria-label="Read aloud" onClick={() => speech.speak(message.content, voice.voiceURI)}><Volume2 size={15} /></button></div>}</article>)}
+            {liveTranscript && <article className="msg you pending" aria-hidden="true">{liveTranscript}</article>}
+            {streaming && <article className="msg ai"><span className="sr-only">Interviewer: </span>{partial || <span className="typing" aria-label="Thinking"><i /><i /><i /></span>}</article>}
           </div>
-          <form className="stack" onSubmit={(event) => { event.preventDefault(); void turn("message", draft); }}>
-            <label htmlFor="answer">Message</label><textarea id="answer" className="field" rows={4} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!disabled && draft.trim()) void turn("message", draft); } }} disabled={disabled} placeholder="Talk through your thinking…" />
-            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-              <button className="button" type="submit" disabled={disabled || !draft.trim()}>Send response</button>
-              <button className="button secondary" type="button" disabled={disabled || interview.hintsUsed >= interview.hintLimit} onClick={() => void turn("hint_request")}>Hint ({Math.max(0, interview.hintLimit - interview.hintsUsed)} left)</button>
-              <span title={!speech.supported ? "Speech recognition is not supported in this browser." : undefined}><button className="button secondary" type="button" aria-pressed={speech.listening} disabled={disabled || !speech.supported} onClick={speech.listening ? speech.stop : listen}>{speech.listening ? "Stop microphone" : "Microphone"}</button></span>
-              <span title={!speech.speakingSupported ? "Speech synthesis is not supported in this browser." : undefined}><button className="button secondary" type="button" aria-pressed={voice.autoSpeak} disabled={!speech.speakingSupported} onClick={() => { if (voice.autoSpeak) stopSpeaking(); setVoice((value) => ({ ...value, autoSpeak: !value.autoSpeak })); }}>Speaker {voice.autoSpeak ? "on" : "off"}</button></span>
-              <span title={!speech.supported || !speech.speakingSupported ? "Conversation mode needs speech recognition and synthesis (Chrome or Edge)." : "Talk hands-free: the interviewer speaks, then the microphone opens; pause to send."}><button className="button secondary" type="button" aria-pressed={conversation} disabled={ending || !speech.supported || !speech.speakingSupported} onClick={toggleConversation}>Conversation mode {conversation ? "on" : "off"}</button></span>
+          {conversation ? <div className="voice-panel">
+            <button type="button" className={`voice-orb${speech.listening ? " listening" : speech.speaking ? " speaking" : ""}`} disabled={streaming || ending} aria-label={speech.speaking ? "Interrupt the interviewer" : speech.listening ? "Send now" : "Start talking"} onClick={() => { if (speech.speaking) { stopSpeaking(); listen(); } else if (speech.listening) speech.stop(); else listen(); }}>{speech.speaking ? <AudioLines size={32} /> : <Mic size={32} />}</button>
+            <p role="status" className="muted" style={{ margin: 0, textAlign: "center", fontSize: ".85rem" }}>{streaming ? "Interviewer is thinking…" : speech.speaking ? "Interviewer is speaking · tap to interrupt" : speech.listening ? `Listening · pause ${voice.pauseSeconds}s or tap to send` : "Tap to talk"}</p>
+            <div className="row" style={{ gap: 8, justifyContent: "center" }}>
+              <button className="pill" type="button" aria-label={`Hint (${hintsLeft} left)`} disabled={disabled || hintsLeft === 0} onClick={() => void turn("hint_request")}><Lightbulb size={15} /> Hint · {hintsLeft}</button>
+              <button className="pill" type="button" onClick={toggleConversation}><Keyboard size={15} /> Type instead</button>
             </div>
-            {conversation && <div role="status" className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}><span className="badge">{streaming ? "Interviewer is thinking…" : speech.speaking ? "Interviewer is speaking…" : speech.listening ? "Listening… pause to send" : "Paused"}</span>{speech.speaking && <button type="button" className="button secondary" onClick={() => { stopSpeaking(); listen(); }}>Interrupt</button>}{!streaming && !speech.speaking && !speech.listening && <button type="button" className="button secondary" onClick={listen}>Resume listening</button>}</div>}
-            {!speech.supported && <p className="muted">Voice input is not supported in this browser. You can type your response instead.</p>}
             {speech.error && <p className="error" role="alert">{speech.error}</p>}
-          </form>
+          </div> : <form className="composer" onSubmit={(event) => { event.preventDefault(); void turn("message", draft); }}>
+            <label htmlFor="answer" className="sr-only">Message</label>
+            <textarea id="answer" rows={1} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!disabled && draft.trim()) void turn("message", draft); } }} disabled={disabled} placeholder={speech.listening ? "Listening…" : "Reply to the interviewer"} />
+            <div className="composer-bar">
+              <button className="pill" type="button" title="Ask the interviewer for a nudge" aria-label={`Hint (${hintsLeft} left)`} disabled={disabled || hintsLeft === 0} onClick={() => void turn("hint_request")}><Lightbulb size={15} /> Hint · {hintsLeft}</button>
+              <span style={{ flex: 1 }} />
+              {speech.supported && <button className={`icon-button${speech.listening ? " active" : ""}`} type="button" title={speech.listening ? "Stop dictation" : "Dictate"} aria-label={speech.listening ? "Stop microphone" : "Microphone"} aria-pressed={speech.listening} disabled={disabled} onClick={speech.listening ? speech.stop : listen}><Mic size={18} /></button>}
+              {draft.trim() || !speech.supported || !speech.speakingSupported
+                ? <button className="send-button" type="submit" title="Send (Enter)" aria-label="Send response" disabled={disabled || !draft.trim()}><ArrowUp size={18} /></button>
+                : <button className="send-button" type="button" title="Voice mode: talk hands-free" aria-label="Conversation mode" disabled={ending} onClick={toggleConversation}><AudioLines size={18} /></button>}
+            </div>
+            {speech.error && <p className="error" role="alert" style={{ margin: 0 }}>{speech.error}</p>}
+          </form>}
         </section>
       </div>
     </main>

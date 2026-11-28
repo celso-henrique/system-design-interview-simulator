@@ -81,7 +81,7 @@ Paste keys in **Settings → API keys**, or copy `.env.example` to `.env.local` 
 
 ## Voice
 
-Voice uses the browser's Web Speech API: Chrome, Edge and Safari. Firefox is not supported. The microphone button dictates into the message box and stops after a short pause. The speaker button reads the interviewer's replies aloud, sentence by sentence as they stream. **Conversation mode** chains both: the interviewer speaks, the microphone opens, and your answer is sent when you pause; Interrupt cuts the interviewer off. Settings has auto-send and voice selection. In Chrome, speech recognition goes through Google's servers.
+Voice uses the browser's Web Speech API: Chrome, Edge and Safari. Firefox is not supported. The microphone button dictates into the message box and stops after a pause. The speaker icon under a reply reads it aloud; with "Read interviewer responses aloud" on in Settings, replies are spoken sentence by sentence as they stream. **Conversation mode** (the waveform button when the message box is empty) hides the keyboard and shows a large microphone: the interviewer speaks, the microphone opens, your live transcript appears in the chat, and your answer is sent once you stop talking for the configured pause (4 seconds by default). Tap the microphone to send early or to interrupt the interviewer. Settings has auto-send, the pause length and voice selection: the most natural installed voice for the interview language is picked automatically. On macOS, download a Premium or Enhanced voice under System Settings → Accessibility → Spoken Content for a much less robotic sound. In Chrome, speech recognition goes through Google's servers.
 
 ## Privacy and security
 

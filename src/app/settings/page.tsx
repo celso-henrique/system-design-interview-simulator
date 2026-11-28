@@ -5,8 +5,14 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react
 import type { Settings } from "@/lib/store/settings";
 import type { ModelOption, ProviderId, ProviderStatus } from "@/lib/llm/types";
 import { INTENSITIES, INTENSITY_IDS, LANGUAGES, LANGUAGE_IDS, ROLES, ROLE_IDS, levelOptions, normalizeLevel } from "@/lib/interview/profile";
+import { pickVoice, voiceScore } from "@/lib/speech/voices";
 
 const keyProviders: Partial<Record<ProviderId, true>> = { openai: true, anthropic: true, google: true, openrouter: true };
+const PREVIEW: Record<Settings["language"], string> = {
+  en: "Let's start with requirements. Who are the users, and what scale should we design for?",
+  "pt-BR": "Vamos começar pelos requisitos. Quem são os usuários e para qual escala devemos projetar?",
+  es: "Empecemos por los requisitos. ¿Quiénes son los usuarios y para qué escala debemos diseñar?",
+};
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   const data = await response.json().catch(() => null);
@@ -149,8 +155,17 @@ export default function SettingsPage() {
             <label className="field">Hint limit<input type="number" min={0} max={10} required value={settings.hintLimit} onChange={(event) => setSettings({ ...settings, hintLimit: Number(event.target.value) })} /></label>
           </div>
           {modelError && <p className="error" role="alert">Could not load models: {modelError}</p>}
-          <div><p className="eyebrow">Voice</p><h3>Speak naturally</h3><p className="muted">Voice availability depends on your browser and device.</p></div>
-          <label className="field">Voice<select value={settings.voice.voiceURI || ""} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, voiceURI: event.target.value || null } })}><option value="">Browser default</option>{settings.voice.voiceURI && !voices.some((voice) => voice.voiceURI === settings.voice.voiceURI) && <option value={settings.voice.voiceURI}>{settings.voice.voiceURI}</option>}{voices.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} ({voice.lang})</option>)}</select></label>
+          <div><p className="eyebrow">Voice</p><h3>Speak naturally</h3><p className="muted">Replies are read with your browser&apos;s voices. The most natural one for the interview language is picked automatically. For a less robotic voice on macOS, download a Premium or Enhanced voice in System Settings → Accessibility → Spoken Content → System voice → Manage voices, then reload this page. In Chrome, the &quot;Google&quot; voices also sound more natural.</p></div>
+          {(() => {
+            const locale = LANGUAGES[settings.language].speechLocale;
+            const ranked = voices.filter((voice) => voiceScore(voice, locale) > -Infinity).sort((a, b) => voiceScore(b, locale) - voiceScore(a, locale));
+            const chosen = pickVoice(voices, locale, settings.voice.voiceURI);
+            return <div className="row" style={{ alignItems: "end", gap: 8, flexWrap: "wrap" }}>
+              <label className="field" style={{ flex: "1 1 280px" }}>Voice for {LANGUAGES[settings.language].label}<select value={settings.voice.voiceURI && ranked.some((voice) => voice.voiceURI === settings.voice.voiceURI) ? settings.voice.voiceURI : ""} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, voiceURI: event.target.value || null } })}><option value="">Automatic{ranked[0] ? ` (${ranked[0].name})` : ""}</option>{ranked.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} ({voice.lang})</option>)}</select></label>
+              <button type="button" className="button secondary" disabled={!ranked.length} onClick={() => { const sample = new SpeechSynthesisUtterance(PREVIEW[settings.language]); sample.lang = locale; if (chosen) sample.voice = chosen; window.speechSynthesis.cancel(); window.speechSynthesis.speak(sample); }}>Preview</button>
+            </div>;
+          })()}
+          <label className="field">Pause before your answer is sent (seconds)<input type="number" min={1.5} max={15} step={0.5} required value={settings.voice.pauseSeconds} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, pauseSeconds: Number(event.target.value) } })} /><span className="muted" style={{ fontWeight: 400 }}>How long you can stay silent to think before the microphone stops. Longer pauses suit thinking out loud.</span></label>
           <label><input type="checkbox" checked={settings.voice.autoSpeak} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, autoSpeak: event.target.checked } })} /> Read interviewer responses aloud</label>
           <label><input type="checkbox" checked={settings.voice.autoSendAfterSpeech} onChange={(event) => setSettings({ ...settings, voice: { ...settings.voice, autoSendAfterSpeech: event.target.checked } })} /> Send automatically after speech</label>
           <div><button className="button" type="submit" disabled={!!busy}>{busy === "settings" ? "Saving…" : "Save preferences"}</button></div>

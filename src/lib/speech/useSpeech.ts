@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { DEFAULT_PAUSE_SECONDS, pickVoice } from "./voices";
 
 type RecognitionResult = { isFinal: boolean; [index: number]: { transcript: string } };
 type RecognitionEvent = { resultIndex: number; results: ArrayLike<RecognitionResult> };
@@ -27,8 +28,6 @@ export type SpeechHandlers = {
   onSpeechEnd?: () => void;
 };
 
-/** Pause after the last recognized word that ends the candidate's turn. */
-const SILENCE_MS = 1800;
 /** Errors that only mean "nothing was said" or "we stopped it"; not shown to the user. */
 const BENIGN_ERRORS: Record<string, true> = { "no-speech": true, aborted: true };
 const FATAL_ERRORS: Record<string, true> = { "not-allowed": true, "service-not-allowed": true, "audio-capture": true };
@@ -41,7 +40,8 @@ const hasRecognition = () => {
 };
 const hasSynthesis = () => "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
-export function useSpeech(locale: string, handlers: SpeechHandlers) {
+/** `pauseSeconds`: silence after the last recognized word that ends listening. */
+export function useSpeech(locale: string, handlers: SpeechHandlers, pauseSeconds = DEFAULT_PAUSE_SECONDS) {
   const supported = useSyncExternalStore(subscribe, hasRecognition, unsupported);
   const speakingSupported = useSyncExternalStore(subscribe, hasSynthesis, unsupported);
   const [listening, setListening] = useState(false);
@@ -88,7 +88,7 @@ export function useSpeech(locale: string, handlers: SpeechHandlers) {
       }
       handlersRef.current.onInterim?.(`${finalText}${interim}`.trim());
       clearTimeout(silence);
-      silence = setTimeout(() => instance.stop(), SILENCE_MS);
+      silence = setTimeout(() => instance.stop(), pauseSeconds * 1000);
     };
     instance.onerror = (event) => {
       if (BENIGN_ERRORS[event.error]) return;
@@ -110,7 +110,7 @@ export function useSpeech(locale: string, handlers: SpeechHandlers) {
       recognition.current = null;
       setError(err instanceof Error ? err.message : "Could not start speech recognition.");
     }
-  }, [locale]);
+  }, [locale, pauseSeconds]);
 
   /** Ends listening and reports the transcript through onEnd. */
   const stop = useCallback(() => recognition.current?.stop(), []);
@@ -138,7 +138,7 @@ export function useSpeech(locale: string, handlers: SpeechHandlers) {
     const current = generation.current;
     const utterance = new SpeechSynthesisUtterance(text.trim());
     utterance.lang = locale;
-    const voice = window.speechSynthesis.getVoices().find((item) => item.voiceURI === voiceURI);
+    const voice = pickVoice(window.speechSynthesis.getVoices(), locale, voiceURI);
     if (voice) utterance.voice = voice;
     const finish = () => {
       live.current.delete(utterance);
