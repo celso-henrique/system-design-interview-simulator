@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","session_id":"00000000-0000-4000-8000-000000000000","model":"claude-sonnet-5-5","tools":[],"mcp_servers":[]}
+{"type":"system","subtype":"status","status":"requesting","session_id":"00000000-0000-4000-8000-000000000000"}
+{"type":"assistant","error":"authentication_failed","message":{"model":"<synthetic>","role":"assistant","type":"message","content":[{"type":"text","text":"Failed to authenticate: OAuth session expired and could not be refreshed"}]},"session_id":"00000000-0000-4000-8000-000000000000"}
+{"type":"result","subtype":"success","is_error":true,"result":"Failed to authenticate: OAuth session expired and could not be refreshed","session_id":"00000000-0000-4000-8000-000000000000","total_cost_usd":0}
