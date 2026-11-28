@@ -51,30 +51,91 @@ export const ROLES = {
 export type RoleId = keyof typeof ROLES;
 export const ROLE_IDS = Object.keys(ROLES) as [RoleId, ...RoleId[]];
 
+type LevelInfo = { label: string; ladder: string; expectations: string };
+
+/** IC ladder, calibrated to big-tech levels (Google L, Meta E, Amazon L). */
 export const LEVELS = {
   junior: {
     label: "Junior",
+    ladder: "Google L3 · Meta E3 · Amazon L4 (SDE I)",
     expectations:
-      "A working high-level design of the core flow with interviewer guidance; sound fundamentals (client-server, database choice, basic caching). Light deep dives.",
+      "A working high-level design of the core flow with interviewer guidance; sound fundamentals (client-server, database choice, basic caching). Light deep dives. Many companies skip system design at this level, so the bar is gentle.",
   },
   mid: {
     label: "Mid-level",
+    ladder: "Google L4 · Meta E4 · Amazon L5 (SDE II)",
     expectations:
       "A complete high-level design driven mostly by the candidate, a sensible API and data model, and at least one deep dive with some guidance.",
   },
   senior: {
     label: "Senior",
+    ladder: "Google L5 · Meta E5 · Amazon L6 (Senior SDE)",
     expectations:
-      "Drives the whole interview, prioritizes requirements, quantifies, and goes deep on 2+ bottlenecks with clear trade-offs and failure handling.",
+      "Drives the whole interview, prioritizes requirements, quantifies, and goes deep on 2+ bottlenecks with clear trade-offs and failure handling. Needs little guidance.",
   },
   staff: {
-    label: "Staff+",
+    label: "Staff",
+    ladder: "Google L6 · Meta E6 · Amazon L7 (Principal SDE)",
     expectations:
-      "Senior bar plus handling ambiguity, proactively finding the hardest problems, weighing several alternatives, and covering evolution, cost and operations.",
+      "Senior bar plus handling ambiguity, proactively finding the hardest problems, weighing several alternatives with data, and covering evolution, cost, operations and cross-team impact.",
   },
-} as const;
+  principal: {
+    label: "Senior Staff / Principal",
+    ladder: "Google L7–L8 · Meta E7–E8 · Amazon L8 (Senior Principal)",
+    expectations:
+      "Staff bar plus setting technical direction for a whole area: reframes the problem, anticipates multi-year evolution and organization-wide consequences, and justifies trade-offs at company scale.",
+  },
+} as const satisfies Record<string, LevelInfo>;
 export type Level = keyof typeof LEVELS;
 export const LEVEL_IDS = Object.keys(LEVELS) as [Level, ...Level[]];
+
+/** Management ladder: it starts where IC is senior; titles and bar differ from the IC ladder. */
+const MANAGER_LEVELS: Partial<Record<Level, LevelInfo>> = {
+  senior: {
+    label: "Engineering Manager",
+    ladder: "Google EM (L5–L6) · Meta M1 · Amazon L6 (SDM)",
+    expectations:
+      "Scopes the problem with product and delivery in mind, reaches a sound high-level design, explains trade-offs in terms of risk, cost and team effort, and plans a phased rollout. Less low-level depth than an IC.",
+  },
+  staff: {
+    label: "Senior Engineering Manager",
+    ladder: "Google EM II (L7) · Meta M2 · Amazon L7 (Senior SDM)",
+    expectations:
+      "EM bar plus driving the whole discussion, quantifying, spotting the riskiest parts early, and covering operations, on-call ownership, migration and dependencies across teams.",
+  },
+  principal: {
+    label: "Director of Engineering",
+    ladder: "Google Director (L8) · Meta D1 · Amazon L8 (Director)",
+    expectations:
+      "Senior EM bar plus framing ambiguous multi-team problems, weighing build vs buy and organizational trade-offs, long-term evolution, cost and reliability strategy.",
+  },
+};
+
+/** Levels the role can pick, with role-specific titles. */
+export function levelOptions(role: RoleId): ({ id: Level } & LevelInfo)[] {
+  return LEVEL_IDS.flatMap((id) => {
+    const info = role === "manager" ? MANAGER_LEVELS[id] : LEVELS[id];
+    return info ? [{ id, ...info }] : [];
+  });
+}
+
+export function isValidLevel(role: RoleId, level: Level): boolean {
+  return levelOptions(role).some((option) => option.id === level);
+}
+
+/** Keeps the level when the role allows it, otherwise the closest allowed one. */
+export function normalizeLevel(role: RoleId, level: Level): Level {
+  return isValidLevel(role, level) ? level : levelOptions(role)[0].id;
+}
+
+export function levelInfo(role: RoleId, level: Level): LevelInfo {
+  return (role === "manager" && MANAGER_LEVELS[level]) || LEVELS[level];
+}
+
+/** "Staff Data Engineer", "Senior Engineering Manager" */
+export function candidateTitle(role: RoleId, level: Level): string {
+  return role === "manager" ? levelInfo(role, level).label : `${LEVELS[level].label} ${ROLES[role].label}`;
+}
 
 export const INTENSITIES = {
   supportive: {
@@ -105,5 +166,5 @@ export const LANGUAGE_IDS = Object.keys(LANGUAGES) as [Language, ...Language[]];
 
 /** "Staff+ Data Engineer · Bar raiser" */
 export function profileLabel(p: { role: RoleId; level: Level; intensity: Intensity }): string {
-  return `${LEVELS[p.level].label} ${ROLES[p.role].label} · ${INTENSITIES[p.intensity].label}`;
+  return `${candidateTitle(p.role, p.level)} · ${INTENSITIES[p.intensity].label}`;
 }

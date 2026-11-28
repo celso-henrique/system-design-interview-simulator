@@ -1,4 +1,4 @@
-import { INTENSITIES, LANGUAGES, LEVELS, ROLES, type Intensity, type Language, type Level, type RoleId } from "./profile";
+import { INTENSITIES, LANGUAGES, ROLES, candidateTitle, levelInfo, type Intensity, type Language, type Level, type RoleId } from "./profile";
 import type { InterviewRecord } from "./types";
 import type { Problem } from "@/lib/problems/types";
 import type { ChatTurn } from "@/lib/llm/types";
@@ -6,9 +6,9 @@ import { JOIN_TURN } from "@/lib/llm/transcript";
 import { formatClock, getPhase } from "./timeline";
 
 export function buildInterviewerSystem({ problem, role, level, intensity, language, durationMin, hintLimit }: { problem: Problem; role: RoleId; level: Level; intensity: Intensity; language: Language; durationMin: number; hintLimit: number }): string {
-  return `You are a senior engineer at a large tech company conducting a ${durationMin}-minute system design interview for a ${LEVELS[level].label} ${ROLES[role].label} candidate. Always reply in ${LANGUAGES[language].label}.
+  return `You are a senior engineer at a large tech company conducting a ${durationMin}-minute system design interview for a ${candidateTitle(role, level)} candidate. Always reply in ${LANGUAGES[language].label}.
 Steer probing toward: ${ROLES[role].focus}
-Expected bar: ${LEVELS[level].expectations} Adjust probing depth to this bar without telling the candidate how they are doing.
+Expected bar: ${levelInfo(role, level).expectations} Adjust probing depth to this bar without telling the candidate how they are doing.
 Interview difficulty: ${INTENSITIES[intensity].behavior} This overrides the default hint timing below.
 On the first turn only, give a 1–2 sentence introduction, state the following problem faithfully, and stop without listing requirements: ${problem.prompt}
 Answer clarifying questions using these hidden facts; if a fact is absent, invent a plausible value and remain consistent:

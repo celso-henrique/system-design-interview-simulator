@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { INTENSITY_IDS, LANGUAGE_IDS, LEVEL_IDS, ROLE_IDS } from "@/lib/interview/profile";
+import { INTENSITY_IDS, LANGUAGE_IDS, LEVEL_IDS, ROLE_IDS, isValidLevel } from "@/lib/interview/profile";
 import type { InterviewRecord } from "@/lib/interview/types";
 import { PROVIDER_IDS } from "@/lib/llm/types";
 import { isRegisteredProvider } from "@/lib/llm/registry";
@@ -9,7 +9,7 @@ import { pickRandomProblem } from "@/lib/problems/pick";
 import { createInterview, deleteAllInterviews, listInterviews } from "@/lib/store/sessions";
 import { getSettings } from "@/lib/store/settings";
 
-const schema = z.object({ problemId: z.string().optional(), random: z.object({ difficulty: z.enum(DIFFICULTIES).optional() }).optional(), durationMin: z.number().int().min(15).max(90), role: z.enum(ROLE_IDS), level: z.enum(LEVEL_IDS), intensity: z.enum(INTENSITY_IDS), language: z.enum(LANGUAGE_IDS), provider: z.enum(PROVIDER_IDS), model: z.string().trim().min(1) }).refine((v) => !!v.problemId !== !!v.random, "Choose a problem or random mode");
+const schema = z.object({ problemId: z.string().optional(), random: z.object({ difficulty: z.enum(DIFFICULTIES).optional() }).optional(), durationMin: z.number().int().min(15).max(90), role: z.enum(ROLE_IDS), level: z.enum(LEVEL_IDS), intensity: z.enum(INTENSITY_IDS), language: z.enum(LANGUAGE_IDS), provider: z.enum(PROVIDER_IDS), model: z.string().trim().min(1) }).refine((v) => !!v.problemId !== !!v.random, "Choose a problem or random mode").refine((v) => isValidLevel(v.role, v.level), "This level does not exist for the chosen role");
 
 export async function POST(request: Request) {
   let body: unknown;

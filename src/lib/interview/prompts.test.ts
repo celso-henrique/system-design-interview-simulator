@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { INTENSITIES, LEVELS, ROLES } from "./profile";
+import { INTENSITIES, LEVELS, ROLES, candidateTitle, levelOptions, normalizeLevel } from "./profile";
 import { buildInterviewerSystem, buildTurnsForModel } from "./prompts";
 import type { InterviewRecord } from "./types";
 import type { Problem } from "@/lib/problems/types";
@@ -9,6 +9,12 @@ it("calibrates prompts to the candidate profile", () => {
   expect(prompt).toContain(ROLES.data.focus);
   expect(prompt).toContain(LEVELS.staff.expectations);
   expect(prompt).toContain(INTENSITIES.bar_raiser.behavior);
+});
+it("uses the management ladder for engineering managers", () => {
+  expect(levelOptions("manager").map((o) => o.label)).toEqual(["Engineering Manager", "Senior Engineering Manager", "Director of Engineering"]);
+  expect(normalizeLevel("manager", "junior")).toBe("senior");
+  expect(candidateTitle("manager", "staff")).toBe("Senior Engineering Manager");
+  expect(buildInterviewerSystem({ problem, role: "manager", level: "senior", intensity: "standard", language: "en", durationMin: 45, hintLimit: 3 })).toContain("Engineering Manager candidate");
 });
 it("wraps the latest candidate message with context", () => {
   const record = { startedAt: "2026-01-01T00:00:00Z", durationMin: 45, hintsUsed: 1, hintLimit: 3, messages: [{ role: "candidate", content: "What scale?" }] } as InterviewRecord;

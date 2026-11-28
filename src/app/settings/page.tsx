@@ -4,16 +4,8 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Settings } from "@/lib/store/settings";
 import type { ModelOption, ProviderId, ProviderStatus } from "@/lib/llm/types";
+import { INTENSITIES, INTENSITY_IDS, LANGUAGES, LANGUAGE_IDS, ROLES, ROLE_IDS, levelOptions, normalizeLevel } from "@/lib/interview/profile";
 
-const roles = [
-  ["backend", "Backend Engineer"], ["fullstack", "Full-stack Engineer"],
-  ["frontend", "Frontend Engineer"], ["mobile", "Mobile Engineer"],
-  ["data", "Data Engineer"], ["ml", "ML Engineer"],
-  ["platform", "SRE / Platform Engineer"], ["manager", "Engineering Manager"],
-] as const;
-const levels = [["junior", "Junior"], ["mid", "Mid-level"], ["senior", "Senior"], ["staff", "Staff+"]] as const;
-const intensities = [["supportive", "Supportive"], ["standard", "Standard"], ["bar_raiser", "Bar raiser"]] as const;
-const languages = [["en", "English"], ["pt-BR", "Português (Brasil)"], ["es", "Español"]] as const;
 const keyProviders: Partial<Record<ProviderId, true>> = { openai: true, anthropic: true, google: true, openrouter: true };
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -149,10 +141,10 @@ export default function SettingsPage() {
           <div className="grid">
             <label className="field">Default provider<select value={settings.defaultProvider || ""} onChange={(event) => { setModels([]); setModelError(""); setSettings({ ...settings, defaultProvider: (event.target.value || null) as ProviderId | null, defaultModel: null }); }}><option value="">Choose a provider</option>{providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.label}</option>)}</select></label>
             <label className="field">Default model<select value={settings.defaultModel || ""} disabled={!settings.defaultProvider} onChange={(event) => setSettings({ ...settings, defaultModel: event.target.value || null })}><option value="">Provider default</option>{settings.defaultModel && !models.some((model) => model.id === settings.defaultModel) && <option value={settings.defaultModel}>{settings.defaultModel}</option>}{models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select></label>
-            <label className="field">Role<select value={settings.role} onChange={(event) => setSettings({ ...settings, role: event.target.value as Settings["role"] })}>{roles.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-            <label className="field">Level<select value={settings.level} onChange={(event) => setSettings({ ...settings, level: event.target.value as Settings["level"] })}>{levels.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-            <label className="field">Interviewer intensity<select value={settings.intensity} onChange={(event) => setSettings({ ...settings, intensity: event.target.value as Settings["intensity"] })}>{intensities.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-            <label className="field">Language<select value={settings.language} onChange={(event) => setSettings({ ...settings, language: event.target.value as Settings["language"] })}>{languages.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+            <label className="field">Role<select value={settings.role} onChange={(event) => { const role = event.target.value as Settings["role"]; setSettings({ ...settings, role, level: normalizeLevel(role, settings.level) }); }}>{ROLE_IDS.map((id) => <option key={id} value={id}>{ROLES[id].label}</option>)}</select></label>
+            <label className="field">Level<select value={normalizeLevel(settings.role, settings.level)} onChange={(event) => setSettings({ ...settings, level: event.target.value as Settings["level"] })}>{levelOptions(settings.role).map(({ id, label, ladder }) => <option key={id} value={id}>{`${label} (${ladder})`}</option>)}</select></label>
+            <label className="field">Interviewer intensity<select value={settings.intensity} onChange={(event) => setSettings({ ...settings, intensity: event.target.value as Settings["intensity"] })}>{INTENSITY_IDS.map((id) => <option key={id} value={id}>{INTENSITIES[id].label}</option>)}</select></label>
+            <label className="field">Language<select value={settings.language} onChange={(event) => setSettings({ ...settings, language: event.target.value as Settings["language"] })}>{LANGUAGE_IDS.map((id) => <option key={id} value={id}>{LANGUAGES[id].label}</option>)}</select></label>
             <label className="field">Duration in minutes<input type="number" min={15} max={90} required value={settings.durationMin} onChange={(event) => setSettings({ ...settings, durationMin: Number(event.target.value) })} /></label>
             <label className="field">Hint limit<input type="number" min={0} max={10} required value={settings.hintLimit} onChange={(event) => setSettings({ ...settings, hintLimit: Number(event.target.value) })} /></label>
           </div>
